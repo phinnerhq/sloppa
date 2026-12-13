@@ -68,7 +68,10 @@ test("dry run is read-only, tampered downloads leave local data intact, replacem
   expect(NodeFS.readFileSync(NodePath.join(applied.backup, ".claude/CLAUDE.md"), "utf8")).toBe("mine")
   expect(NodeFS.readFileSync(NodePath.join(claude, "CLAUDE.md"), "utf8")).toBe("hello\n")
   expect(NodeFS.lstatSync(NodePath.join(claude, "skills/demo")).isSymbolicLink()).toBe(true)
-  expect(NodeFS.lstatSync(NodePath.join(root, "skills/demo/scripts/run.sh")).mode & 0o100).toBe(0o100)
+  expect(NodeFS.readFileSync(NodePath.join(claude, "skills/demo/SKILL.md"), "utf8")).toContain("name: demo")
+  const script = NodePath.join(root, "skills/demo/scripts/run.sh")
+  expect(NodeFS.readFileSync(script, "utf8")).toBe("test")
+  if (process.platform !== "win32") expect(NodeFS.lstatSync(script).mode & 0o100).toBe(0o100)
   expect((await runSync(plan, opts)).changes).toEqual([])
   expect(downloads).toBe(1)
   NodeFS.writeFileSync(local, "local edit")
@@ -118,7 +121,7 @@ test("sync refuses redirected skill directories and invalid local state", async 
   const root = NodePath.join(home, ".agents")
   const elsewhere = temporary()
   NodeFS.mkdirSync(root)
-  NodeFS.symlinkSync(elsewhere, NodePath.join(root, "skills"))
+  NodeFS.symlinkSync(elsewhere, NodePath.join(root, "skills"), "dir")
   const opts = { home, dryRun: false, fetchSkill: () => Effect.succeed(skill) }
   expect((await runSync(plan, opts)).problems).toHaveLength(1)
   expect(NodeFS.readdirSync(elsewhere)).toEqual([])
@@ -154,7 +157,7 @@ test("an interrupted sync releases the OS lock without manual cleanup", async ()
       "--no-env-file",
       "-e",
       `
-    import {sync} from "${import.meta.dir}/sync.ts"
+    import {sync} from "${import.meta.resolve("./sync.ts")}"
     import * as Effect from "${import.meta.resolve("effect/Effect")}"
     import * as BunServices from "${import.meta.resolve("@effect/platform-bun/BunServices")}"
     await Effect.runPromise(sync(${JSON.stringify(plan)}, {
@@ -188,14 +191,14 @@ test("Claude can link through a symlinked config and skill folder, including an 
   const opts = { home, dryRun: false, fetchSkill: () => Effect.succeed(skill) }
   NodeFS.mkdirSync(config)
   NodeFS.mkdirSync(links)
-  NodeFS.symlinkSync("config", NodePath.join(home, ".claude"))
-  NodeFS.symlinkSync("../links", NodePath.join(config, "skills"))
+  NodeFS.symlinkSync("config", NodePath.join(home, ".claude"), "dir")
+  NodeFS.symlinkSync("../links", NodePath.join(config, "skills"), "dir")
   expect((await runSync(plan, opts)).problems).toEqual([])
   expect(NodeFS.readFileSync(NodePath.join(config, "CLAUDE.md"), "utf8")).toBe(plan.instructions)
   expect(NodeFS.lstatSync(NodePath.join(links, "demo")).isSymbolicLink()).toBe(true)
   expect((await runSync(plan, opts)).changes).toEqual([])
   NodeFS.rmSync(NodePath.join(config, "skills"))
-  NodeFS.symlinkSync(skills, NodePath.join(config, "skills"))
+  NodeFS.symlinkSync(skills, NodePath.join(config, "skills"), "dir")
   const result = await runSync(plan, opts)
   expect(result.problems).toEqual([])
   expect(result.changes).toEqual([])
@@ -207,7 +210,7 @@ test("Claude can link through a symlinked config and skill folder, including an 
 test("a first dry run recognizes a Claude alias before its target exists", async () => {
   const home = temporary()
   NodeFS.mkdirSync(NodePath.join(home, ".claude"))
-  NodeFS.symlinkSync("../.agents/skills", NodePath.join(home, ".claude/skills"))
+  NodeFS.symlinkSync("../.agents/skills", NodePath.join(home, ".claude/skills"), "dir")
   const opts = { home, dryRun: true, fetchSkill: () => Effect.succeed(skill) }
   const result = await runSync(plan, opts)
   expect(result.problems).toEqual([])
@@ -272,7 +275,9 @@ test("a failed download allows later skills to install and only records successf
   const result = await runSync({ ...plan, skills: [{ name: "broken", hash }, ...plan.skills] }, opts)
   expect(result.problems).toEqual(["offline"])
   const state = await Bun.file(NodePath.join(home, ".agents/.sloppa-v2-sync.json")).json()
-  expect(state).toEqual({ machineId: plan.machineId, instructions: true, skills: { demo: { hash } } })
+  const local = inspect(files.map((entry) => ({ ...entry, executable: false }))).hash
+  const demo = process.platform === "win32" ? { hash, local } : { hash }
+  expect(state).toEqual({ machineId: plan.machineId, instructions: true, skills: { demo } })
   expect((await runSync(plan, opts)).changes).toEqual([])
 })
 

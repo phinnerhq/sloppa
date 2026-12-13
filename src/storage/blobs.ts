@@ -57,8 +57,11 @@ export function createBlobs(
               yield* Effect.promise(() => s3.write(key(hash), Bun.file(temp), { partSize: 8 << 20, queueSize: 2 }))
             } else {
               yield* fs.rename(temp, NodePath.join(dir, hash))
-              const parent = yield* fs.open(dir)
-              yield* parent.sync
+              // Windows supports flushing the staged file, but not a directory handle.
+              if (process.platform !== "win32") {
+                const parent = yield* fs.open(dir)
+                yield* parent.sync
+              }
             }
             yield* remember(hash, size)
           })

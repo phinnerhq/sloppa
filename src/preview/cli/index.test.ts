@@ -4,6 +4,7 @@ import * as NodeAssert from "node:assert/strict"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 
+import { interruptible } from "../../../tests/signals.ts"
 import type { Client } from "../../client.ts"
 import { ApiError } from "../../contract/error.ts"
 import { runCli } from "../../main.ts"
@@ -294,19 +295,24 @@ test("interrupts and nonzero child exits release the preview even while the gate
   const failed = launch(server.url, "process.exit(17)")
   expect(await failed.exited).toBe(17)
   expect(removed).toBe(1)
-  const interrupted = launch(
-    server.url,
+  const { child: interrupted, interrupt } = interruptible(server.url.origin, [
+    "preview",
+    "run",
+    "--",
+    process.execPath,
+    "--no-env-file",
+    "-e",
     `
     Bun.serve({ hostname: process.env.HOST, port: Number(process.env.PORT), fetch: () => new Response() })
     console.log(process.env.PORT)
     setTimeout(() => process.exit(1), 4000)
   `
-  )
+  ])
   const reader = interrupted.stdout.getReader()
   const { value } = await reader.read()
   const port = Number(new TextDecoder().decode(value))
   expect(port).toBeGreaterThan(0)
-  interrupted.kill("SIGINT")
+  interrupt("SIGINT")
   expect(await interrupted.exited).toBe(130)
   expect(await new Response(interrupted.stderr).text()).toContain("interrupted; stopped the dev server")
   expect(removed).toBe(2)

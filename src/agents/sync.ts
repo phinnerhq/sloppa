@@ -12,7 +12,7 @@ import { Name, type Plan, type SkillContent } from "./model.ts"
 const State = Schema.Struct({
   machineId: Schema.String,
   instructions: Schema.optionalKey(Schema.Boolean),
-  skills: Schema.Record(Name, Schema.Struct({ hash: Schema.String }))
+  skills: Schema.Record(Name, Schema.Struct({ hash: Schema.String, local: Schema.optionalKey(Schema.String) }))
 })
 const decodeState = Schema.decodeEffect(Schema.fromJsonString(State))
 const encodeState = Schema.encodeEffect(Schema.fromJsonString(State))
@@ -169,20 +169,33 @@ const installSkill = Effect.fn("Sync.installSkill")(function* (
   name: string,
   hash: string,
   files: Installation,
-  options: SyncOptions
+  options: SyncOptions,
+  previous: (typeof State.Type.skills)[string] | undefined
 ) {
-  if ((yield* installedHash(target)) === hash) return
-  if (options.dryRun) return yield* files.replace(target, () => Effect.void)
+  const current = yield* installedHash(target)
+  if (current === hash) return { hash }
+  if (previous?.hash === hash && previous.local && previous.local === current) return previous
+  if (options.dryRun) {
+    yield* files.replace(target, () => Effect.void)
+    return { hash }
+  }
   const content = yield* options.fetchSkill(name)
   if (content.name !== name || content.hash !== hash || (yield* inspectSkill(content.files)).hash !== hash)
     return yield* new CommandError({ message: `Unexpected version of ${name}, sync again` })
+  // Windows has no POSIX execute bit. Verify the downloaded bytes and paths
+  // with the modes the filesystem can represent, retaining the remote hash for updates.
+  const local =
+    process.platform === "win32"
+      ? (yield* inspectSkill(content.files.map((file) => ({ ...file, executable: false })))).hash
+      : hash
   yield* files.replace(target, (tmp) =>
     Effect.gen(function* () {
       yield* writeSkill(tmp, content.files)
-      if ((yield* readSkill(tmp)).hash !== hash)
+      if ((yield* readSkill(tmp)).hash !== local)
         return yield* new CommandError({ message: `Skill ${name} could not be written exactly on this filesystem` })
     })
   )
+  return local === hash ? { hash } : { hash, local }
 })
 
 const applyPlan = Effect.fn("Sync.applyPlan")(function* (
@@ -209,8 +222,7 @@ const applyPlan = Effect.fn("Sync.applyPlan")(function* (
       const target = path.join(files.skills, name)
       const hash = wanted.get(name)
       if (hash) {
-        yield* installSkill(target, name, hash, files, options)
-        installed.set(name, { hash })
+        installed.set(name, yield* installSkill(target, name, hash, files, options, installed.get(name)))
       } else yield* files.replace(target)
       yield* files.linkSkill(name, target, !!hash)
       if (!hash) installed.delete(name)

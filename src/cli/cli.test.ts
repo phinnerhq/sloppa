@@ -10,6 +10,7 @@ import type { SecureRandom } from "effect/crypto"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 
+import { interruptible } from "../../tests/signals.ts"
 import { type Client, createClient } from "../client.ts"
 import { ApiError, PublicationBusy } from "../contract/error.ts"
 import { fileUrl } from "../links.ts"
@@ -294,11 +295,17 @@ for (const [signal, status] of [
         )
       }
     })
-    const proc = launch(server.url.origin, ["pull", "study", NodePath.join(directory, "out"), "--revision", "3"])
+    const { child: proc, interrupt } = interruptible(server.url.origin, [
+      "pull",
+      "study",
+      NodePath.join(directory, "out"),
+      "--revision",
+      "3"
+    ])
     try {
       await Promise.race([started.promise, proc.exited])
       expect(await NodeFSP.readdir(directory)).toHaveLength(1)
-      proc.kill(signal)
+      interrupt(signal)
       expect(await proc.exited).toBe(status)
       expect(await NodeFSP.readdir(directory)).toEqual([])
     } finally {

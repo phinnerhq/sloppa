@@ -18,7 +18,7 @@ import * as Logger from "effect/Logger"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Schema from "effect/Schema"
 import { SqlClient } from "effect/sql"
-import { create, Pax } from "tar"
+import { Header, Pax } from "tar"
 
 import { AgentsApi, ImportedSkills } from "../contract/agents.ts"
 import { runCli } from "../main.ts"
@@ -290,27 +290,36 @@ test("GitHub follows one codeload redirect without forwarding credentials and ca
   expect(calls[1]?.signal.aborted).toBe(true)
 })
 
+// Encode Unix paths and modes directly, even on a Windows runner.
+function member(path: string, text: string, mode = 0o644, linkpath?: string) {
+  const size = Buffer.byteLength(text)
+  const block = Buffer.alloc(512 + Math.ceil(size / 512) * 512)
+  const header = new Header({
+    path: "repo/" + path,
+    type: linkpath ? "SymbolicLink" : "File",
+    mode,
+    size,
+    ...(linkpath && { linkpath })
+  })
+  header.encode(block)
+  block.write(text, 512)
+  return block
+}
+
 test("a later invalid skill rolls back all earlier writes in the import", async () => {
-  const dir = temporary()
-  const archive = NodePath.join(dir, "test.tar")
-  NodeFS.mkdirSync(NodePath.join(dir, "repo/bad"), { recursive: true })
-  NodeFS.writeFileSync(NodePath.join(dir, "repo/SKILL.md"), "---\nname: root\n---\n")
-  NodeFS.writeFileSync(NodePath.join(dir, "repo/bad/SKILL.md"), "demo")
-  NodeFS.writeFileSync(NodePath.join(dir, "repo/bad/invalid:name"), "invalid")
-  await create({ file: archive, cwd: dir }, ["repo"])
-  const { request, get } = await api(() => Effect.succeed(NodeFS.readFileSync(archive)))
+  const archive = Buffer.concat([
+    member("SKILL.md", "---\nname: root\n---\n"),
+    member("bad/SKILL.md", "demo"),
+    member("bad/invalid:name", "invalid"),
+    Buffer.alloc(1024)
+  ])
+  const { request, get } = await api(() => Effect.succeed(archive))
   expect((await request("/skills/import", "POST", { source: "test/repo", names: ["root", "bad"] })).status).toBe(400)
   expect((await get(Overview, "")).skills).toHaveLength(0)
 })
 
 test("GitHub archive import separates nested skills, preserves executables and follows the original folder", async () => {
-  const dir = temporary()
-  const archive = NodePath.join(dir, "test.tar.gz")
-  NodeFS.mkdirSync(NodePath.join(dir, "repo/nested"), { recursive: true })
-  NodeFS.writeFileSync(NodePath.join(dir, "repo/SKILL.md"), "---\nname: root\n---\n")
-  NodeFS.writeFileSync(NodePath.join(dir, "repo/nested/SKILL.md"), "demo")
-  NodeFS.writeFileSync(NodePath.join(dir, "repo/script"), "hello", { mode: 0o755 })
-  NodeFS.symlinkSync("script", NodePath.join(dir, "repo/link"))
+  let nested = "demo"
   const ref = "ab".repeat(20)
   let calls = 0
   const updating = Promise.withResolvers<void>()
@@ -323,8 +332,16 @@ test("GitHub archive import separates nested skills, preserves executables and f
         updating.resolve()
         await resume.promise
       }
-      await create({ file: archive, cwd: dir }, ["repo"])
-      return NodeZlib.gzipSync(Buffer.concat([new Pax({ comment: ref }, true).encode(), NodeFS.readFileSync(archive)]))
+      return NodeZlib.gzipSync(
+        Buffer.concat([
+          new Pax({ comment: ref }, true).encode(),
+          member("SKILL.md", "---\nname: root\n---\n"),
+          member("nested/SKILL.md", nested),
+          member("script", "hello", 0o755),
+          member("link", "", 0o777, "script"),
+          Buffer.alloc(1024)
+        ])
+      )
     })
   )
   const source = "https://github.com/test/repo.git"
@@ -337,7 +354,7 @@ test("GitHub archive import separates nested skills, preserves executables and f
   expect(imported[0]?.files).toBe(2)
   expect(imported[0]?.sourceRef).toBe(ref)
   expect((await get(SkillContent, "/skills/root/files")).files.find((f) => f.path === "script")?.executable).toBe(true)
-  NodeFS.writeFileSync(NodePath.join(dir, "repo/nested/SKILL.md"), "---\nname: renamed\n---\n")
+  nested = "---\nname: renamed\n---\n"
   expect(await (await request("/skills/update", "POST", {})).json()).toEqual({
     updated: ["nested"],
     unchanged: ["root"],
@@ -386,8 +403,8 @@ test("CLI pushes a folder, resolves this machine, syncs and reports against an i
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: (req) => route(req, "a") })
   try {
     const script = `
-      import { runCli } from "${import.meta.dir}/../main.ts"
-      import { createClient } from "${import.meta.dir}/../client.ts"
+      import { runCli } from "${import.meta.resolve("../main.ts")}"
+      import { createClient } from "${import.meta.resolve("../client.ts")}"
       const client=createClient("http://127.0.0.1:${server.port}", "local")
       for (const args of [
         ["instructions","set","shared.md"],
