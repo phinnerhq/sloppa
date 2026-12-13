@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en" data-overlayscrollbars-initialize>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sloppa</title>
+    <link rel="icon" href="/favicon.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body data-overlayscrollbars-initialize>
+    <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <div aria-hidden="true" class="doodles"><div></div></div>
+      <header class="relative z-10 mb-8 flex flex-wrap items-end justify-between gap-2 sm:gap-3">
+        <a href="/" class="pressable pressable-card mt-5">
+          <span class="pressable-face flex items-center gap-3 py-1.5 pr-3 pl-2 sm:pr-4">
+            <img src="/floppa/hiss.webp" alt="" draggable="false" class="select-none -mt-9 -mb-3 h-20 w-auto" />
+            <span class="font-game text-xl leading-none sm:text-2xl">sloppa</span>
+          </span>
+        </a>
+        <nav hidden aria-label="Dashboard" class="flex items-center gap-2 sm:gap-2.5">
+          <a
+            href="/agents"
+            class="pressable game-btn tone-blue game-btn-icon"
+            aria-label="Agents"
+            title="Agent instructions and skills"
+            ><span class="pressable-face size-12.5"><img src="/icons/SparkleIcon.svg" alt="" width="22" /></span
+          ></a>
+          <button
+            popovertarget="previews"
+            class="pressable game-btn tone-green game-btn-icon"
+            aria-label="Previews"
+            title="Previews"
+          >
+            <span class="pressable-face size-12.5"
+              ><img src="/icons/BroadcastIcon.svg" alt="" width="22" /><span
+                id="live"
+                hidden
+                class="absolute -top-1.5 -right-1.5 z-10 grid min-w-5 place-items-center rounded-full border-2 border-ink bg-gold px-1 font-game text-xs leading-4"
+              ></span
+            ></span>
+          </button>
+          <button
+            popovertarget="machines"
+            class="pressable game-btn tone-gold game-btn-icon"
+            aria-label="Connect a machine"
+            title="Connect a machine"
+          >
+            <span class="pressable-face size-12.5"><img src="/icons/RobotIcon.svg" alt="" width="22" /></span>
+          </button>
+          <button popovertarget="account" class="pressable game-btn game-btn-icon" aria-label="Account" title="Account">
+            <span class="pressable-face size-12.5"><img src="/icons/UserCircleIcon.svg" alt="" width="22" /></span>
+          </button>
+        </nav>
+      </header>
+      <div id="previews" popover class="menu settings"></div>
+      <div id="machines" popover class="menu settings"></div>
+      <div id="account" popover class="menu">
+        <div class="panel space-y-4 p-4">
+          <div class="flex items-center justify-between gap-3">
+            <strong id="username" class="min-w-0 truncate font-game text-xl"></strong>
+            <button id="logout" class="pressable game-btn game-btn-sm tone-red">
+              <span class="pressable-face"><img src="/icons/SignOutIcon.svg" alt="" width="14" />sign out</span>
+            </button>
+          </div>
+          <form id="password" class="space-y-3">
+            <p class="font-game text-lg">change password</p>
+            <input name="username" autocomplete="username" hidden readonly />
+            <input
+              class="panel game-field w-full bg-white px-2.5 py-1.5 text-sm font-bold placeholder:text-ink/40"
+              type="password"
+              autocomplete="current-password"
+              name="current"
+              aria-label="Current password"
+              placeholder="current password"
+              required
+            />
+            <input
+              class="panel game-field w-full bg-white px-2.5 py-1.5 text-sm font-bold placeholder:text-ink/40"
+              type="password"
+              autocomplete="new-password"
+              name="next"
+              aria-label="New password"
+              placeholder="new password, 8+ characters"
+              minlength="8"
+              required
+            />
+            <input
+              class="panel game-field w-full bg-white px-2.5 py-1.5 text-sm font-bold placeholder:text-ink/40"
+              type="password"
+              autocomplete="new-password"
+              name="again"
+              aria-label="New password again"
+              placeholder="new password again"
+              required
+            />
+            <div class="flex items-center justify-between gap-3">
+              <span role="status" class="text-xs font-bold text-ink/60"></span
+              ><button class="pressable game-btn game-btn-sm tone-green">
+                <span class="pressable-face">change</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <form
+        id="login"
+        hidden
+        class="panel animate-pop-in mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-8 text-center"
+      >
+        <img src="/floppa/hiss.webp" alt="" draggable="false" class="select-none h-32 w-auto" />
+        <div class="space-y-1">
+          <p id="headline" role="status" class="font-game text-2xl">sign in</p>
+          <p class="text-sm font-semibold text-ink/70">
+            sloppa doesn't know you... yet.<br />Shared links work without an account.
+          </p>
+        </div>
+        <input
+          class="panel game-field w-full bg-white px-4 py-2.5 font-semibold placeholder:text-ink/40"
+          placeholder="username"
+          aria-label="Username"
+          name="username"
+          autocomplete="username"
+          required
+        />
+        <input
+          class="panel game-field w-full bg-white px-4 py-2.5 font-semibold placeholder:text-ink/40"
+          placeholder="password"
+          aria-label="Password"
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          required
+        />
+        <button class="pressable game-btn game-btn-lg tone-green w-full">
+          <span class="pressable-face">sign in</span>
+        </button>
+      </form>
+      <p id="error" role="alert" hidden class="panel p-4 text-center font-game">couldn't reach the server</p>
+      <main hidden class="relative"></main>
+      <footer hidden class="panel mt-16 flex flex-col items-center gap-3 px-5 py-3 sm:flex-row sm:justify-between">
+        <p class="flex items-center gap-2.5 font-game text-base">
+          <img src="/floppa/loaf.webp" draggable="false" class="h-9 w-auto select-none" alt="" /><span
+            class="flex items-center gap-1"
+            ><img src="/icons/CopyrightIcon.svg" width="16" alt="Copyright" />2026
+            <a href="https://phinner.dev" target="_blank" rel="noreferrer">phinner</a></span
+          >
+        </p>
+        <nav class="flex items-center gap-5 text-sm font-extrabold">
+          <a href="/credits">credits</a><a href="/api/openapi.json" target="_blank" rel="noreferrer">openapi.json</a
+          ><a href="https://github.com/phinnerhq/sloppa" target="_blank" rel="noreferrer">source</a>
+        </nav>
+      </footer>
+    </div>
+    <template id="credits"
+      ><div class="mx-auto max-w-3xl space-y-8">
+        <a class="pressable game-btn game-btn-sm" href="/"
+          ><span class="pressable-face"><img src="/icons/ArrowLeftIcon.svg" width="16" alt="" />all artifacts</span></a
+        >
+        <div
+          class="panel animate-pop-in flex flex-col items-center gap-4 px-6 py-8 text-center sm:flex-row sm:text-left"
+        >
+          <img src="/floppa/stare.webp" alt="" class="h-32 w-auto shrink-0" />
+          <div class="space-y-3">
+            <p class="font-game text-3xl leading-tight">sloppa</p>
+            <p class="font-semibold text-ink/70">Simple tools for your agentic slop.</p>
+            <div class="flex flex-wrap justify-center gap-2.5 sm:justify-start">
+              <a class="pressable game-btn tone-blue" href="https://phinner.dev"
+                ><span class="pressable-face"><img alt="" width="18" src="/icons/GlobeIcon.svg" />phinner.dev</span></a
+              >
+              <a class="pressable game-btn tone-gold" href="https://github.com/phinnerhq/sloppa"
+                ><span class="pressable-face"><img alt="" width="18" src="/icons/CodeIcon.svg" />source</span></a
+              >
+            </div>
+          </div>
+        </div>
+        <section class="space-y-3">
+          <h2 class="game-title text-xl">the floppas</h2>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <figure class="panel flex flex-col items-center gap-2 p-3 text-center">
+              <div class="flex h-28 items-end"><img src="/floppa/hiss.webp" class="max-h-28 w-auto" alt="" /></div>
+              <figcaption class="space-y-0.5 text-sm">
+                <a
+                  class="font-extrabold text-sky-deep hover:underline"
+                  href="https://commons.wikimedia.org/wiki/File:Caracal_caracal_at_the_Zoo.jpg"
+                  >Caracal caracal at the Zoo</a
+                >
+                <p class="font-semibold text-ink/70">by ZhanserikKT</p>
+                <p class="font-game text-xs"><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+              </figcaption>
+            </figure>
+            <figure class="panel flex flex-col items-center gap-2 p-3 text-center">
+              <div class="flex h-28 items-end"><img src="/floppa/stare.webp" class="max-h-28 w-auto" alt="" /></div>
+              <figcaption class="space-y-0.5 text-sm">
+                <a
+                  class="font-extrabold text-sky-deep hover:underline"
+                  href="https://commons.wikimedia.org/wiki/File:Caracal_Portrait_(7476164046).jpg"
+                  >Caracal Portrait</a
+                >
+                <p class="font-semibold text-ink/70">by Charles Barilleaux</p>
+                <p class="font-game text-xs"><a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a></p>
+              </figcaption>
+            </figure>
+            <figure class="panel flex flex-col items-center gap-2 p-3 text-center">
+              <div class="flex h-28 items-end"><img src="/floppa/loaf.webp" class="max-h-28 w-auto" alt="" /></div>
+              <figcaption class="space-y-0.5 text-sm">
+                <a
+                  class="font-extrabold text-sky-deep hover:underline"
+                  href="https://commons.wikimedia.org/wiki/File:Gfp-caracal.jpg"
+                  >Gfp-caracal</a
+                >
+                <p class="font-semibold text-ink/70">by Yinan Chen</p>
+                <p class="font-game text-xs">Public domain</p>
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+        <section class="space-y-3">
+          <h2 class="game-title text-xl">icons, fonts and tools</h2>
+          <ul class="panel divide-y-2 divide-dashed divide-ink/15 px-4">
+            <li class="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
+              <span
+                ><a href="https://phosphoricons.com" class="font-extrabold text-sky-deep hover:underline"
+                  >Phosphor Icons</a
+                ><span class="ml-2 text-sm font-semibold text-ink/60"
+                  >every icon, and the background doodles</span
+                ></span
+              ><span class="rounded-md border-2 border-ink bg-belly px-2 font-game text-xs">MIT</span>
+            </li>
+            <li class="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
+              <span
+                ><a
+                  href="https://fonts.google.com/specimen/Lilita+One"
+                  class="font-extrabold text-sky-deep hover:underline"
+                  >Lilita One</a
+                ><span class="ml-2 text-sm font-semibold text-ink/60">titles</span></span
+              ><span class="rounded-md border-2 border-ink bg-belly px-2 font-game text-xs">OFL 1.1</span>
+            </li>
+            <li class="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
+              <span
+                ><a href="https://fonts.google.com/specimen/Nunito" class="font-extrabold text-sky-deep hover:underline"
+                  >Nunito</a
+                ><span class="ml-2 text-sm font-semibold text-ink/60">body text</span></span
+              ><span class="rounded-md border-2 border-ink bg-belly px-2 font-game text-xs">OFL 1.1</span>
+            </li>
+            <li class="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
+              <span
+                ><a href="https://www.jetbrains.com/lp/mono/" class="font-extrabold text-sky-deep hover:underline"
+                  >JetBrains Mono</a
+                ><span class="ml-2 text-sm font-semibold text-ink/60">code and file previews</span></span
+              ><span class="rounded-md border-2 border-ink bg-belly px-2 font-game text-xs">OFL 1.1</span>
+            </li>
+            <li class="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
+              <span
+                ><a href="https://github.com/danielgatis/rembg" class="font-extrabold text-sky-deep hover:underline"
+                  >rembg</a
+                ><span class="ml-2 text-sm font-semibold text-ink/60">cutting the floppas out</span></span
+              ><span class="rounded-md border-2 border-ink bg-belly px-2 font-game text-xs">MIT</span>
+            </li>
+          </ul>
+        </section>
+        <section class="space-y-3">
+          <h2 class="game-title text-xl">built with</h2>
+          <ul class="panel divide-y-2 divide-dashed divide-ink/15 px-4">
+            <li class="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
+              <span
+                ><a href="https://bun.sh" class="font-extrabold text-sky-deep hover:underline">Bun</a
+                ><span class="ml-2 text-sm font-semibold text-ink/60">the server, CLI and bundler</span></span
+              ><span class="rounded-md border-2 border-ink bg-belly px-2 font-game text-xs">MIT</span>
+            </li>
+            <li class="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
+              <span
+                ><a href="https://effect.website" class="font-extrabold text-sky-deep hover:underline">Effect</a
+                ><span class="ml-2 text-sm font-semibold text-ink/60">the API and dashboard</span></span
+              ><span class="rounded-md border-2 border-ink bg-belly px-2 font-game text-xs">MIT</span>
+            </li>
+            <li class="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
+              <span
+                ><a href="https://sqlite.org" class="font-extrabold text-sky-deep hover:underline">SQLite</a
+                ><span class="ml-2 text-sm font-semibold text-ink/60">storage</span></span
+              ><span class="rounded-md border-2 border-ink bg-belly px-2 font-game text-xs">public domain</span>
+            </li>
+            <li class="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
+              <span
+                ><a href="https://tailwindcss.com" class="font-extrabold text-sky-deep hover:underline">Tailwind CSS</a
+                ><span class="ml-2 text-sm font-semibold text-ink/60">styling</span></span
+              ><span class="rounded-md border-2 border-ink bg-belly px-2 font-game text-xs">MIT</span>
+            </li>
+            <li class="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
+              <span
+                ><a
+                  href="https://kingsora.github.io/OverlayScrollbars/"
+                  class="font-extrabold text-sky-deep hover:underline"
+                  >OverlayScrollbars</a
+                ><span class="ml-2 text-sm font-semibold text-ink/60">scrollbars</span></span
+              ><span class="rounded-md border-2 border-ink bg-belly px-2 font-game text-xs">MIT</span>
+            </li>
+            <li class="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
+              <span
+                ><a href="https://github.com/websockets/ws" class="font-extrabold text-sky-deep hover:underline">ws</a
+                ><span class="ml-2 text-sm font-semibold text-ink/60">preview tunnels</span></span
+              ><span class="rounded-md border-2 border-ink bg-belly px-2 font-game text-xs">MIT</span>
+            </li>
+          </ul>
+        </section>
+      </div></template
+    >
+  </body>
+</html>

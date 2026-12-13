@@ -1,0 +1,84 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "entry": [
+    "src/main.ts",
+    "src/storage/publish.worker.ts",
+    "src/browser/app.ts",
+    "src/browser/style.css",
+    "tests/browser.ts",
+    "tests/smoke.ts",
+    "scripts/{build,doodles}.ts"
+  ],
+  "framework": [
+    {
+      "name": "sloppa-tooling",
+      "enablers": ["oxlint"],
+      "entryPoints": ["oxlint/plugin.ts"],
+      "entryPointRole": "support"
+    }
+  ],
+  // Build reads the fonts and icons by path and launches the Tailwind executable.
+  "ignoreDependencies": [
+    "@fontsource-variable/jetbrains-mono",
+    "@fontsource-variable/nunito",
+    "@fontsource/lilita-one",
+    "@phosphor-icons/core",
+    "@tailwindcss/cli"
+  ],
+  "rules": {
+    // Separate features deliberately use common names such as Name, count and layer.
+    "duplicate-exports": "off"
+  },
+  "health": {
+    "maxCyclomatic": 35,
+    "maxCognitive": 22,
+    // Static reachability misses tests against the compiled binary.
+    "maxCrap": 0
+  },
+  "boundaries": {
+    "coverage": { "requireAllFiles": true },
+    "zones": [
+      { "name": "tests", "patterns": ["tests/**", "src/**/*.test.ts"] },
+      { "name": "tools", "patterns": ["scripts/**", "oxlint/**"] },
+      {
+        "name": "contract",
+        "patterns": ["src/contract/**", "src/schema.ts", "src/links.ts", "src/agents/model.ts", "src/preview/api.ts"]
+      },
+      { "name": "browser", "patterns": ["src/browser/**", "src/web/**", "src/settings/**"] },
+      { "name": "storage", "patterns": ["src/storage/**"] },
+      { "name": "legacy", "patterns": ["src/legacy/**"] },
+      { "name": "http", "patterns": ["src/server/http.ts"] },
+      {
+        "name": "cli",
+        "patterns": [
+          "src/cli/**",
+          "src/client.ts",
+          "src/agents/cli.ts",
+          "src/agents/sync.ts",
+          "src/agents/files.ts",
+          "src/preview/cli/**"
+        ]
+      },
+      { "name": "skills", "patterns": ["src/agents/skill.ts"] },
+      { "name": "transport", "patterns": ["src/preview/protocol.ts", "src/preview/tunnel.ts"] },
+      { "name": "agents", "patterns": ["src/agents/**"] },
+      { "name": "preview", "patterns": ["src/preview/**"] },
+      { "name": "server", "patterns": ["src/server/**"] },
+      { "name": "main", "patterns": ["src/main.ts"] }
+    ],
+    "rules": [
+      { "from": "contract", "allow": [] },
+      { "from": "browser", "allow": ["contract"] },
+      { "from": "storage", "allow": ["contract"] },
+      { "from": "legacy", "allow": [] },
+      { "from": "http", "allow": ["contract"] },
+      { "from": "skills", "allow": ["contract"] },
+      { "from": "transport", "allow": ["contract"] },
+      { "from": "cli", "allow": ["contract", "transport", "skills"] },
+      { "from": "agents", "allow": ["http", "contract", "skills"] },
+      { "from": "preview", "allow": ["http", "contract", "transport"] },
+      { "from": "server", "allow": ["http", "contract", "agents", "storage", "legacy", "preview"] },
+      { "from": "main", "allow": ["server", "cli", "contract"] }
+    ]
+  }
+}

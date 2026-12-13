@@ -1,0 +1,11 @@
+# The server and test fixtures use only explicitly supplied environment variables.
+env = false
+
+[install]
+auto = "disable"
+ignoreScripts = true
+linker = "isolated"
+peer = false
+
+[run]
+bun = true

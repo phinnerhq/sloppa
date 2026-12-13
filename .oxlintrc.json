@@ -1,14 +1,244 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "import", "react"],
+  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  "extends": ["./node_modules/@effect/tsgo/oxlint-presets/recommended.json"],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "effecttsgo"],
+  "jsPlugins": [
+    {
+      "name": "sloppa",
+      "specifier": "./oxlint/plugin.ts"
+    }
+  ],
   "options": {
     "typeAware": true
   },
   "categories": {
     "correctness": "error"
   },
-  "env": {
-    "browser": true
+  "rules": {
+    "effecttsgo/abort-controller-in-effect": "error",
+    "effecttsgo/acquire-release-disposable": "error",
+    "effecttsgo/all-of-map-to-for-each": "error",
+    "effecttsgo/any-unknown-in-error-context": "error",
+    "effecttsgo/catch-all-tag-dispatch-to-catch-tag": "error",
+    "effecttsgo/catch-all-to-map-error": "error",
+    "effecttsgo/catch-chain-to-first-success-of": "error",
+    "effecttsgo/catch-conditional-refail-to-catch-if": "error",
+    "effecttsgo/catch-die-to-or-die": "error",
+    "effecttsgo/catch-if-tag-to-catch-tag": "error",
+    "effecttsgo/catch-refail-to-tap-error": "error",
+    "effecttsgo/catch-tag-to-catch-reason": "error",
+    "effecttsgo/catch-to-ignore": "error",
+    "effecttsgo/catch-to-or-else-succeed": "error",
+    "effecttsgo/catch-unfailable-effect": "error",
+    "effecttsgo/crypto-random-uuid-in-effect": "error",
+    "effecttsgo/duplicate-package": "error",
+    "effecttsgo/effect-fn-iife": "error",
+    "effecttsgo/effect-gen-uses-adapter": "error",
+    "effecttsgo/effect-in-failure": "error",
+    "effecttsgo/effect-in-void-success": "error",
+    "effecttsgo/effect-map-flatten": "error",
+    "effecttsgo/effect-map-void": "error",
+    "effecttsgo/effect-sleep-zero-to-yield-now": "error",
+    "effecttsgo/effect-succeed-with-undefined": "error",
+    "effecttsgo/effect-succeed-with-void": "error",
+    "effecttsgo/error-payload-shadows-name": "error",
+    "effecttsgo/experimental-api-usage": "error",
+    "effecttsgo/fail-cause-to-constructor": "error",
+    "effecttsgo/flat-map-conditional-to-filter-or-fail": "error",
+    "effecttsgo/flat-map-identity-to-flatten": "error",
+    "effecttsgo/flat-map-ignored-param-to-and-then": "error",
+    "effecttsgo/flat-map-map-to-zip-with": "error",
+    "effecttsgo/flat-map-provide-service-to-provide-service-effect": "error",
+    "effecttsgo/flat-map-to-map": "error",
+    "effecttsgo/flat-map-to-tap": "error",
+    "effecttsgo/global-console-in-effect": "error",
+    "effecttsgo/global-date-in-effect": "error",
+    "effecttsgo/global-fetch-in-effect": "error",
+    "effecttsgo/global-json-in-effect": "error",
+    "effecttsgo/global-random-in-effect": "error",
+    "effecttsgo/global-timers-in-effect": "error",
+    "effecttsgo/layer-merge-all-with-dependencies": "error",
+    "effecttsgo/lazy-promise-in-effect-sync": "error",
+    "effecttsgo/missing-effect-service-dependency": "error",
+    "effecttsgo/promise-in-effect-success": "error",
+    "effecttsgo/return-effect-in-gen": "error",
+    "effecttsgo/run-effect-inside-effect": "error",
+    "effecttsgo/schema-sync-in-effect": "error",
+    "effecttsgo/unstable-api-usage": "off",
+    "func-style": [
+      "error",
+      "declaration",
+      {
+        "allowArrowFunctions": true
+      }
+    ],
+    "import/extensions": [
+      "error",
+      "always",
+      {
+        "ignorePackages": true,
+        "checkTypeImports": true
+      }
+    ],
+    "import/no-cycle": "error",
+    "import/no-default-export": "error",
+    "no-debugger": "error",
+    "no-eval": "error",
+    "oxc/no-accumulating-spread": "error",
+    "sloppa/namespace-imports": "error",
+    "sloppa/no-inline-schema-compile": "error",
+    "sloppa/prefer-effect-fn": "error",
+    "sloppa/require-suppression-reason": "error",
+    "typescript/await-thenable": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/consistent-type-assertions": [
+      "error",
+      {
+        "assertionStyle": "never"
+      }
+    ],
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/switch-exhaustiveness-check": "error"
   },
-  "ignorePatterns": ["**/dist", "apps/web/src/client"]
+  "overrides": [
+    {
+      "files": [
+        "src/web/**",
+        "src/settings/**",
+        "src/browser/**",
+        "src/links.ts",
+        "src/schema.ts",
+        "src/agents/model.ts",
+        "src/preview/api.ts",
+        "src/contract/**"
+      ],
+      "env": {
+        "browser": true
+      },
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": ["node:*", "bun", "bun:*", "@effect/platform-bun", "ws", "tar", "@effect/platform-bun/*"]
+          }
+        ],
+        "no-restricted-globals": ["error", "Bun", "process", "Buffer"]
+      }
+    },
+    {
+      "files": ["**/*.test.ts"],
+      "rules": {
+        "sloppa/complete-tests": "error"
+      }
+    },
+    {
+      "files": ["src/server/**", "src/agents/**", "src/preview/**", "src/storage/**", "src/legacy/**"],
+      "rules": {
+        "sloppa/service-module-shape": "error"
+      }
+    },
+    {
+      "files": [
+        "src/web/**",
+        "src/settings/**",
+        "src/browser/**",
+        "tests/*-ui.test.ts",
+        "tests/publications-home.test.ts",
+        "tests/scene.ts"
+      ],
+      "rules": {
+        "effecttsgo/experimental-api-usage": "off"
+      }
+    },
+    {
+      "files": ["oxlint/plugin.ts"],
+      "rules": {
+        "import/no-default-export": "off"
+      }
+    },
+    {
+      "files": ["src/**"],
+      "excludeFiles": [
+        "**/*.test.ts",
+        "src/main.ts",
+        "src/storage/publish.worker.ts",
+        "src/web/app.ts",
+        "src/settings/index.ts",
+        "src/browser/app.ts"
+      ],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "Effect",
+            "property": "runPromise",
+            "message": "Compose the operation in the caller's fiber."
+          },
+          {
+            "object": "Effect",
+            "property": "runPromiseExit",
+            "message": "Compose the operation in the caller's fiber."
+          },
+          {
+            "object": "Effect",
+            "property": "runFork",
+            "message": "Compose the operation in the caller's fiber."
+          },
+          {
+            "object": "Effect",
+            "property": "runCallback",
+            "message": "Compose the operation in the caller's fiber."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/**"],
+      "excludeFiles": ["**/*.test.ts", "src/client.ts", "src/preview/{guard,index,lease,tunnel}.ts"],
+      "rules": {
+        "effecttsgo/async-function": "error",
+        "effecttsgo/new-promise": "error"
+      }
+    },
+    {
+      "files": [
+        "src/cli/**",
+        "src/storage/**",
+        "src/server/**",
+        "src/preview/**",
+        "src/agents/**",
+        "src/legacy/**",
+        "src/main.ts"
+      ],
+      "excludeFiles": ["**/*.test.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "bun:sqlite",
+                "message": "Use Effect SQL and the Bun SQLite driver."
+              },
+              {
+                "name": "node:fs/promises",
+                "message": "Use effect/FileSystem for scoped I/O."
+              },
+              {
+                "name": "node:fs",
+                "message": "Use effect/FileSystem for scoped I/O."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "ignorePatterns": ["dist"]
 }
