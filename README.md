@@ -6,9 +6,9 @@ Simple tools for your agentic slop.
 
 Sloppa is a self-hosted dashboard and CLI for you and your coding agents.
 
-- **Publish a site and keep the same link.** Run `sloppa publish ./site --name handbook` whenever you update it. You can also share a specific revision or roll back.
+- **Publish a site and keep the same link.** Run `sloppa publish ./site --name hello` whenever you update it. You can also share a specific revision or roll back.
 - **Put screenshots in a pull request.** Run `sloppa artifact upload -c "owner/repo #42" before.png after.png` and paste the Markdown into your PR.
-- **Show someone work in progress.** Run `sloppa preview run -- bun run dev` to share a live preview. Ctrl+C stops the preview and the dev server.
+- **Show someone work in progress.** Run `sloppa preview run -b -- bun run dev` to get a live preview link and keep using your terminal.
 - **Give your agents the same instructions and skills across machines.** Review changes with `sloppa agents sync --dry-run`, then apply them with `sloppa agents sync`.
 
 ## Try it locally
@@ -31,8 +31,8 @@ Publish your first page.
 
 ```sh
 mkdir site
-echo '<h1>Team handbook</h1>' > site/index.html
-sloppa publish ./site --name handbook
+echo '<h1>Hello, world!</h1>' > site/index.html
+sloppa publish ./site --name hello
 ```
 
 Open the URL Sloppa prints. Edit `site/index.html`, run the same publish command again and refresh the page. The link stays the same. Each publish replaces the entire site.

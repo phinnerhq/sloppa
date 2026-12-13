@@ -69,6 +69,12 @@ export async function fixture(isolated = false) {
   async function checkPreview() {
     const app =
       'Bun.serve({hostname:"127.0.0.1",port:Number(process.env.PORT),fetch:()=>new Response("Sloppa preview")})'
+    const live = async () => {
+      const response = await fetch("http://127.0.0.1:" + previewPort + "/", {
+        headers: { host: "test.preview.localhost:" + previewPort }
+      })
+      NodeAssert.equal(await response.text(), "Sloppa preview")
+    }
     const child = NodeChildProcess.spawn(
       binary,
       ["preview", "run", "--name", "test", "--", process.execPath, "--no-env-file", "-e", app],
@@ -91,16 +97,38 @@ export async function fixture(isolated = false) {
       } finally {
         clearTimeout(timer)
       }
-      const response = await fetch("http://127.0.0.1:" + previewPort + "/", {
-        headers: { host: "test.preview.localhost:" + previewPort }
-      })
-      NodeAssert.equal(await response.text(), "Sloppa preview")
+      await live()
       await cli("preview", "stop", "test")
       await done
     } finally {
       if (child.exitCode === null && child.signalCode === null) child.kill()
       await done
     }
+
+    // The launcher must exit and close both pipes before we make the first request.
+    const noisy = `
+      console.log("dev output")
+      console.error("preview_ready: wrong")
+      process.stdin.on("end", () => process.exit(31))
+      process.stdin.resume()
+      setTimeout(() => { ${app} }, 250)
+    `
+    try {
+      const { stdout, stderr } = await run(
+        binary,
+        ["preview", "run", "-b", "--name", "test", "--ttl", "1m", "--", process.execPath, "--no-env-file", "-e", noisy],
+        { cwd: dir, env, timeout: 15_000 }
+      )
+      const link = "http://test.preview.localhost:" + previewPort + "/"
+      NodeAssert.equal(stdout.trim(), link)
+      NodeAssert.match(stderr, /preview_id: p_\S+\s+preview_expires_at: \S+\s+preview_pid: [1-9]\d*/)
+      NodeAssert.doesNotMatch(stderr, /wrong/)
+      NodeAssert.ok((await cli("preview", "list")).includes(link))
+      await live()
+    } finally {
+      await cli("preview", "stop", "test")
+    }
+    NodeAssert.equal(await cli("preview", "list"), "")
   }
   async function close() {
     if (server.exitCode === null && server.signalCode === null) {

@@ -20,6 +20,7 @@ import { CliClient, CommandError, diagnostic, invalid, withClient, writePrivate 
 import { type Client, createClient, getSession, call, routes } from "./client.ts"
 import { AuthApi } from "./contract/auth.ts"
 import { version } from "./contract/version.ts"
+import { previewWorker, workerFlag } from "./preview/cli/background.ts"
 import { previewCommand } from "./preview/cli/index.ts"
 import { origin } from "./server/config.ts"
 import { serve } from "./server/index.ts"
@@ -217,7 +218,9 @@ function argumentsFor(args: readonly string[]) {
 }
 
 function program(args: readonly string[], api?: Client) {
-  return Effect.suspend(() => execute(argumentsFor(args))).pipe(
+  const command =
+    process.send && args[0] === workerFlag ? previewWorker : Effect.suspend(() => execute(argumentsFor(args)))
+  return command.pipe(
     Effect.provideService(CliClient, api ? Effect.succeed(api) : client),
     Effect.provideService(CliConfig.CliConfig, { builtIns }),
     Effect.provideService(CliOutput.Presenter, {

@@ -118,7 +118,8 @@ const session = Effect.fn("Preview.session")(function* (
 export const tunnel = Effect.fn("Preview.tunnel")(function* (
   preview: StartedPreview,
   port: number,
-  onConnected: (reconnect: boolean) => Effect.Effect<void>
+  onConnected: (reconnect: boolean) => Effect.Effect<void>,
+  onReady?: (preview: StartedPreview) => void
 ) {
   const remaining = Date.parse(preview.expiresAt) - (yield* Clock.currentTimeMillis)
   if (!Number.isFinite(remaining) || remaining <= 0) return Close.Ticket
@@ -133,7 +134,8 @@ export const tunnel = Effect.fn("Preview.tunnel")(function* (
   const announce = Effect.gen(function* () {
     if (announced) return
     yield* Effect.scoped(local(port)).pipe(Effect.repeat({ schedule: Schedule.spaced(300), until: Boolean }))
-    yield* Console.error(`preview_ready: ${preview.url}`)
+    if (onReady) onReady(preview)
+    else yield* Console.error(`preview_ready: ${preview.url}`)
     announced = true
   })
   // Only a successful handshake resets the reconnect delay.

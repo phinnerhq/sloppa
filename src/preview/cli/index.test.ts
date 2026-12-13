@@ -58,10 +58,12 @@ test("reject malformed previews before a global action or the first stop request
     ["", "--help"],
     ["-p", "3000", "vite", "--help"],
     ["--unknown", "vite", "--version"],
+    ["-b", "--name", "--help", "dev"],
     ["--password", "--help", "--", "dev"],
     ["--name", "--version", "vite"]
   ])
     await NodeAssert.rejects(previewCommand(["run", ...args], api), /command|flag/)
+  await NodeAssert.rejects(previewCommand(["run", "--background=false", "dev"], api), /without a value/)
   await NodeAssert.rejects(previewCommand(["run", "--ttl", "2w", "dev"], api), /Expected a duration like/)
   await NodeAssert.rejects(previewCommand(["run", "--name", "Demo", "dev"], api), /lowercase letters/)
   expect(requests).toBe(0)
@@ -226,14 +228,13 @@ test("interrupting preview creation never reports a child that did not start", a
   expect(output.mock.calls.flat().join(" ")).not.toContain("stopped the dev server")
 })
 
-test("interrupts and nonzero child exits release the preview even while the gateway is down", async () => {
-  let removed = 0
-  using server = Bun.serve({
+function offlineGateway(onRemove: () => void, onStarted?: () => void) {
+  return Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     fetch(request, server) {
       if (request.method === "DELETE") {
-        removed++
+        onRemove()
         return new Response(null, { status: 204 })
       }
       if (request.method === "POST") {
@@ -242,39 +243,52 @@ test("interrupts and nonzero child exits release the preview even while the gate
           { status: 201 }
         )
       }
+      if (new URL(request.url).pathname === "/started") onStarted?.()
       return new Response("restarting", { status: 503 })
     }
   })
-  // Run the CLI in its own process so real signals and exit codes don't affect the test runner.
-  function launch(program: string) {
-    return Bun.spawn(
-      [
-        process.execPath,
-        "--no-env-file",
-        "src/main.ts",
-        "preview",
-        "run",
-        "--",
-        process.execPath,
-        "--no-env-file",
-        "-e",
-        program
-      ],
-      {
-        env: { ...process.env, SLOPPA_URL: server.url.origin, SLOPPA_TOKEN: "test" },
-        stdout: "pipe",
-        stderr: "pipe"
-      }
-    )
-  }
-  const failed = launch("process.exit(17)")
+}
+
+// Run the CLI in its own process so real signals and exit codes don't affect the test runner.
+function launch(url: URL, program: string, ...flags: string[]) {
+  return Bun.spawn(
+    [
+      process.execPath,
+      "--no-env-file",
+      "src/main.ts",
+      "preview",
+      "run",
+      ...flags,
+      "--",
+      process.execPath,
+      "--no-env-file",
+      "-e",
+      program
+    ],
+    {
+      env: { ...process.env, SLOPPA_URL: url.origin, SLOPPA_TOKEN: "test" },
+      stdout: "pipe",
+      stderr: "pipe"
+    }
+  )
+}
+
+test("interrupts and nonzero child exits release the preview even while the gateway is down", async () => {
+  let removed = 0
+  using server = offlineGateway(() => {
+    removed++
+  })
+  const failed = launch(server.url, "process.exit(17)")
   expect(await failed.exited).toBe(17)
   expect(removed).toBe(1)
-  const interrupted = launch(`
+  const interrupted = launch(
+    server.url,
+    `
     Bun.serve({ hostname: process.env.HOST, port: Number(process.env.PORT), fetch: () => new Response() })
     console.log(process.env.PORT)
     setTimeout(() => process.exit(1), 4000)
-  `)
+  `
+  )
   const reader = interrupted.stdout.getReader()
   const { value } = await reader.read()
   const port = Number(new TextDecoder().decode(value))
@@ -284,6 +298,37 @@ test("interrupts and nonzero child exits release the preview even while the gate
   expect(await new Response(interrupted.stderr).text()).toContain("interrupted; stopped the dev server")
   expect(removed).toBe(2)
   expect(await Effect.runPromise(freePort(port))).toBe(port)
+})
+
+test("a background launch fails when the dev server exits cleanly before readiness", async () => {
+  let removed = false
+  using server = offlineGateway(() => {
+    removed = true
+  })
+  const early = launch(server.url, "console.log('preview_ready: fake'); process.exit(0)", "--background")
+  expect(await early.exited).toBe(1)
+  expect(await new Response(early.stdout).text()).toBe("")
+  expect(await new Response(early.stderr).text()).toContain("before it was ready")
+  expect(removed).toBe(true)
+})
+
+test("losing the launcher during startup releases the background preview", async () => {
+  const started = Promise.withResolvers<void>()
+  const released = Promise.withResolvers<void>()
+  using server = offlineGateway(released.resolve, started.resolve)
+  const background = launch(
+    server.url,
+    `
+    await fetch(process.env.SLOPPA_URL + "/started")
+    setTimeout(() => process.exit(1), 8000)
+  `,
+    "-b"
+  )
+  await started.promise
+  background.kill("SIGKILL")
+  await background.exited
+  await released.promise
+  expect(await new Response(background.stdout).text()).toBe("")
 })
 
 test("interrupting a live tunnel closes its control and data sockets", async () => {

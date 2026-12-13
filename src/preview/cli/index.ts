@@ -3,11 +3,12 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 
-import { invalid, json, printJson, withClient } from "../../cli/runtime.ts"
+import { invalid, json, printJson, switchFlag, withClient } from "../../cli/runtime.ts"
 import type { Client } from "../../client.ts"
 import { ApiError } from "../../contract/error.ts"
 import { Name } from "../api.ts"
 import { listPreviews, stopPreview } from "./api.ts"
+import { background } from "./background.ts"
 import { run } from "./run.ts"
 
 function duration(value: string) {
@@ -62,13 +63,17 @@ const start = Command.make(
   "run",
   {
     ...flags,
+    background: switchFlag("background").pipe(
+      Flag.withAlias("b"),
+      Flag.withDescription("Wait up to 60 seconds for readiness, print the URL and leave the preview running")
+    ),
     command: Argument.String("command").pipe(
       Argument.withDescription("Dev command and arguments after --"),
       Argument.atLeast(1)
     )
   },
-  ({ name, port, password, ttl, command }) =>
-    run(
+  ({ name, port, password, ttl, command, background: detach }) =>
+    (detach ? background : run)(
       {
         ...(name !== undefined && { name }),
         ...(password !== undefined && { password }),
@@ -86,10 +91,11 @@ const start = Command.make(
   }),
   Command.withShortDescription("Share a dev server"),
   Command.withDescription(
-    "The command gets HOST=127.0.0.1, PORT, PREVIEW_URL and PREVIEW_ID. Its arguments can use {host}, {port}, {url} and {id}. Wait for preview_ready on stderr before opening the URL. Ctrl-C stops both sides."
+    "The command gets HOST=127.0.0.1, PORT, PREVIEW_URL and PREVIEW_ID. Its arguments can use {host}, {port}, {url} and {id}. In the foreground, wait for preview_ready on stderr. With --background, use preview list and preview stop to manage the preview."
   ),
   Command.withExamples([
     { command: "sloppa preview run -- bun run dev" },
+    { command: "sloppa preview run -b --name demo -- bun run dev" },
     { command: "sloppa preview run --name demo --ttl 30m -- vite --host {host} --port {port} --strictPort" }
   ])
 )
