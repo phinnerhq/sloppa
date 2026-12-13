@@ -248,7 +248,8 @@ export function runCli(args: readonly string[], api?: Client, signal?: AbortSign
   return Effect.runPromise(program(args, api), signal ? { signal } : undefined)
 }
 
-if (import.meta.main) {
+// The standalone CLI must start even when the embedded entry path differs from Bun.main.
+if (Bun.isStandaloneExecutable || import.meta.main) {
   const args = process.argv.slice(2)
   // BunRuntime owns cancellation but reports both signals as the same interruption.
   let interrupted = args[0] === "serve" ? 0 : 130
