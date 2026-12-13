@@ -1,52 +1,42 @@
-<p align="center"><img src="apps/web/public/floppa/stare.webp" alt="Floppa" width="160"></p>
+<p align="center"><img src="public/floppa/stare.webp" alt="Floppa" width="160"></p>
 
 # sloppa
 
-A simple platform for helping with agentic workflows. Features:
+Simple tools for your agentic slop.
 
-- artifacts storage
-- preview urls
-- agent instructions and skills, synced to every machine
+Sloppa is a self-hosted dashboard and CLI for you and your coding agents.
 
-## Run
+- **Publish a site and keep the same link.** Run `sloppa publish ./site --name handbook` whenever you update it. You can also share a specific revision or roll back.
+- **Put screenshots in a pull request.** Run `sloppa artifact upload -c "owner/repo #42" before.png after.png` and paste the Markdown into your PR.
+- **Show someone work in progress.** Run `sloppa preview run -- bun run dev` to share a live preview. Ctrl+C stops the preview and the dev server.
+- **Give your agents the same instructions and skills across machines.** Review changes with `sloppa agents sync --dry-run`, then apply them with `sloppa agents sync`.
 
-Go 1.26, Node 26 and pnpm:
+## Try it locally
 
-```sh
-pnpm install --frozen-lockfile
-cp .env.example .env
-pnpm build
-./dist/sloppa serve
-```
+Put the `sloppa` binary from [Releases](https://github.com/phinnerhq/sloppa/releases) on your PATH. It includes both the server and the CLI.
 
-`pnpm build` compiles the dashboard into one static binary, `dist/sloppa`, which is both the server and the CLI. Open `http://127.0.0.1:4100`; the API schema is at `/api/openapi.json`. See [.env.example](.env.example) for configuration and [Deploy with previews](docs/deploy.md) for Docker and reverse proxies.
-
-For development, run `pnpm dev:server` and `pnpm dev` side by side: Vite serves the dashboard on `http://127.0.0.1:5173` and proxies the API.
-
-After changing the API, `pnpm gen` rewrites `openapi.json` from the server, then the dashboard's client from it. The client isn't committed: install, `dev`, `build` and `check` generate it.
-
-## CLI
-
-Put `dist/sloppa` on your `PATH`, or `go install github.com/phinnerhq/sloppa/cmd/sloppa@latest` (without the dashboard, which only `serve` needs).
-
-Each machine the CLI runs on signs in with a token of its own. The dashboard's robot menu gives a setup prompt to paste into an agent, which installs the CLI and registers its machine with a single-use setup link; running `sloppa setup` again on the same machine re-pairs it under a new token. To do it by hand, create a machine there and pipe its token into login, or set `SLOPPA_URL` and `SLOPPA_TOKEN`:
+In an empty directory, start the server with a demo login.
 
 ```sh
-sloppa setup 'https://sloppa.example.com/setup/…'
-printf %s "$TOKEN" | sloppa login https://sloppa.example.com
-sloppa artifact upload -c "owner/repo #42" checkout.png run.log
-sloppa preview run -- pnpm dev
+BOOTSTRAP_USERNAME=demo BOOTSTRAP_PASSWORD=demo \
+  SITE_ORIGIN=http://pages.localhost:4100 PREVIEW_ORIGIN=http://preview.localhost:4101 \
+  sloppa serve
 ```
 
-### Agent instructions and skills
+Sign in at [127.0.0.1:4100](http://127.0.0.1:4100) with `demo` / `demo`. Omit both bootstrap variables on later starts.
 
-The dashboard's Agents page keeps one set of instructions and skills for all your machines: instructions shared by all, plus extra ones per machine, and skills imported from GitHub repositories (and updated from them later) or uploaded as folders, each turned on or off per machine. Each machine pulls them with:
+Open [Machines](http://127.0.0.1:4100/machines), click **make a setup command** and run the command in a second terminal.
+
+Publish your first page.
 
 ```sh
-sloppa agents sync --dry-run   # what would change
-sloppa agents sync
+mkdir site
+echo '<h1>Team handbook</h1>' > site/index.html
+sloppa publish ./site --name handbook
 ```
 
-It writes `~/.agents/AGENTS.md` and links it as `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` and `~/.config/opencode/AGENTS.md`, for the harnesses whose folder exists. Skills go to `~/.agents/skills/<name>`, which Codex and opencode read, and are linked into `~/.claude/skills`. Whatever a sync replaces or removes is moved to `~/.agents/.sloppa-backups/` first, and only skills sloppa installed are ever removed. Each sync reports back, so the page shows which machines are behind or had problems. Run it from cron or a shell profile to keep machines current. The CLI edits them too, so agents can: `sloppa agents instructions show|set` and `sloppa agents skill list|push|import|update|enable|disable|remove`. Mind that any machine's token can then change what every machine's agents read: revoke a leaked one from the dashboard. Set `GITHUB_TOKEN` on the server to import from private repositories; every account and machine token can import from whatever it reads, so scope it to the skill repositories you mean to share.
+Open the URL Sloppa prints. Edit `site/index.html`, run the same publish command again and refresh the page. The link stays the same. Each publish replaces the entire site.
 
-Run `sloppa --help` or `sloppa <command> --help` for the rest. Agents can use [skills/sloppa/SKILL.md](skills/sloppa/SKILL.md).
+These local links work only on your machine. On a shared server, anyone who can reach the URL can read published files.
+
+See [server settings](.env.example), the [agent skill](skills/sloppa/SKILL.md) or `sloppa --help`.

@@ -1,0 +1,40 @@
+.home-grid {
+  display: grid;
+}
+.home-grid > * {
+  min-width: 0;
+}
+.home-picker {
+  --anchor-width: 100%;
+  --available-width: 100%;
+  --transform-origin: left top;
+  min-width: min(22rem, 100%);
+  max-width: min(26rem, 100%);
+  z-index: 40;
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+}
+.home-picker .game-option:hover {
+  background: rgb(29 36 51 / 8%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-card {
+    animation: home-card-in 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+  }
+  .home-picker {
+    animation: home-picker-in 220ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+  }
+}
+@keyframes home-card-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+@keyframes home-picker-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(-6px);
+  }
+}

@@ -3,39 +3,47 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @sloppa/web dev",
-    "dev:server": "go run -tags nodynamic ./cmd/sloppa serve",
-    "build": "pnpm --filter @sloppa/web build && node scripts/embed-web.ts && go build -tags nodynamic -trimpath -o dist/ ./cmd/sloppa",
-    "start": "go run -tags nodynamic ./cmd/sloppa serve",
-    "test": "vitest run && go test -race ./...",
-    "typecheck": "pnpm --filter @sloppa/web gen && tsc -p .",
-    "gen": "go test -tags nodynamic ./internal/httpapi -run TestOpenAPIDocumentIsCommitted -update-openapi && pnpm --filter @sloppa/web gen",
-    "doodles": "node scripts/doodles.ts",
-    "lint": "oxlint && go vet ./...",
-    "fmt": "oxfmt && gofmt -w cmd internal",
-    "fmt:check": "oxfmt --check && node scripts/gofmt-check.ts",
-    "check": "pnpm --filter @sloppa/web gen && tsc -p . && oxlint && oxfmt --check && node scripts/gofmt-check.ts && go vet ./... && fallow --summary",
-    "fallow": "fallow"
+    "doodles": "bun scripts/doodles.ts",
+    "build": "bun scripts/build.ts",
+    "dev": "bun scripts/build.ts --web && bun src/main.ts serve",
+    "format": "oxfmt --write .",
+    "lint": "effect-tsgo oxlint --type-aware --deny-warnings --report-unused-disable-directives",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.browser.json",
+    "test": "bun test --timeout 15000",
+    "check": "bun run check:static && bun run test && bun run build && bun run test:smoke",
+    "test:smoke": "bun tests/smoke.ts",
+    "test:browser": "bun tests/browser.ts",
+    "format:check": "oxfmt --check .",
+    "lint:fix": "effect-tsgo oxlint --type-aware --deny-warnings --report-unused-disable-directives --fix",
+    "fallow": "fallow --summary --fail-on-issues",
+    "check:static": "bun run --parallel --no-exit-on-error format:check typecheck lint fallow"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "4.2.1",
+    "@effect/sql-sqlite-bun": "4.2.1",
+    "effect": "4.2.1",
+    "overlayscrollbars": "2.16.0",
+    "tar": "^7.5.0",
+    "ws": "8.23.2"
   },
   "devDependencies": {
+    "@effect/tsgo": "0.76.0",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@fontsource-variable/nunito": "5.3.1",
+    "@fontsource/lilita-one": "5.3.1",
+    "@oxlint/plugins": "1.96.0",
     "@phosphor-icons/core": "^2.1.1",
-    "@types/node": "^26.6.5",
-    "fallow": "^3.33.1",
-    "oxfmt": "0.73.0",
-    "oxlint": "1.88.0",
-    "oxlint-tsgolint": "7.0.2004",
-    "typescript": "7.0.2",
-    "vitest": "^5.0.5"
+    "@tailwindcss/cli": "4.3.3",
+    "@types/bun": "1.4.5",
+    "@types/node": "26.6.12",
+    "@types/ws": "^8.18.1",
+    "fallow": "3.42.0",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "playwright": "1.66.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "7.0.2"
   },
-  "devEngines": {
-    "runtime": {
-      "name": "node",
-      "version": "^26.8.2",
-      "onFail": "download"
-    }
-  },
-  "engines": {
-    "node": ">=26"
-  },
-  "packageManager": "pnpm@12.5.1"
+  "packageManager": "bun@1.4.5"
 }
