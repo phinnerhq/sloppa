@@ -21,6 +21,11 @@ async function freePort() {
   return address.port
 }
 
+export async function binaryVersion() {
+  const { stdout } = await run(binary, ["--version"])
+  return stdout.trim()
+}
+
 export async function fixture(isolated = false) {
   const dir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "sloppa-e2e-"))
   const port = await freePort()
@@ -51,9 +56,9 @@ export async function fixture(isolated = false) {
     TEMP: dir,
     TMPDIR: dir
   }
-  const server = NodeChildProcess.spawn(binary, ["serve"], {
+  const server = Bun.spawn([binary, "serve"], {
     cwd: dir,
-    stdio: ["ignore", "ignore", "inherit"],
+    stdio: ["ignore", "inherit", "inherit"],
     env: {
       ...env,
       BOOTSTRAP_USERNAME: "demo",
@@ -131,17 +136,15 @@ export async function fixture(isolated = false) {
     NodeAssert.equal(await cli("preview", "list"), "")
   }
   async function close() {
-    if (server.exitCode === null && server.signalCode === null) {
-      const done = NodeEvents.once(server, "exit")
-      server.kill()
-      await done
-    }
+    if (!server.killed && server.exitCode === null) server.kill()
+    await server.exited
     await NodeFSP.rm(dir, { recursive: true, force: true, maxRetries: 3 })
   }
   try {
     let response
     for (let i = 0; i < 100; i++) {
-      if (server.exitCode !== null) throw new Error("Server exited")
+      if (server.exitCode !== null || server.signalCode)
+        throw new Error(`Server exited before startup (${server.signalCode ?? server.exitCode})`)
       response = await fetch(url + "/").catch(() => undefined)
       if (response) break
       await NodeTimersPromises.setTimeout(50)

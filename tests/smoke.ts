@@ -3,7 +3,7 @@ import * as NodeFSP from "node:fs/promises"
 import * as NodePath from "node:path"
 
 import { buildVersion } from "../scripts/version.ts"
-import { fixture } from "./fixture.ts"
+import { binaryVersion, fixture } from "./fixture.ts"
 
 const version = buildVersion()
 
@@ -75,10 +75,10 @@ async function checkPasswordChange(url: string, headers: HeadersInit) {
   NodeAssert.equal((await post("/api/exchange", { name: "Old link", code })).status, 401)
 }
 
+NodeAssert.equal(await binaryVersion(), version)
 const { dir, url, legacyId, headers, cli, close, checkPreview, setup } = await fixture()
 try {
   NodeAssert.equal(await cli("-v"), version)
-  NodeAssert.equal(await cli("--version"), version)
   NodeAssert.equal(await cli(), await cli("help"))
   NodeAssert.equal(await cli("help", "-h"), await cli("--help"))
   NodeAssert.equal(await cli("help", "publish", "--help"), await cli("publish", "--help"))

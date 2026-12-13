@@ -54,6 +54,7 @@ const css = Bun.spawn(
 if ((await css.exited) !== 0) throw new Error("Tailwind build failed")
 await Bun.build({ entrypoints: ["src/browser/app.ts"], outdir: dir, target: "browser", minify: true })
 if (!process.argv.includes("--web")) {
+  const outfile = process.platform === "win32" ? "dist/sloppa.exe" : "dist/sloppa"
   await Bun.build({
     root: "src",
     entrypoints: ["src/main.ts", "src/storage/publish.worker.ts"],
@@ -62,6 +63,6 @@ if (!process.argv.includes("--web")) {
       SLOPPA_VERSION: JSON.stringify(buildVersion()),
       SLOPPA_PUBLISH_WORKER: JSON.stringify("./storage/publish.worker.js")
     },
-    compile: { outfile: "dist/sloppa", assets: [dir], autoloadDotenv: false, autoloadBunfig: false }
+    compile: { outfile, assets: [dir], autoloadDotenv: false, autoloadBunfig: false }
   })
 }
