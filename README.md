@@ -11,9 +11,17 @@ Sloppa is a self-hosted dashboard and CLI for you and your coding agents.
 - **Show someone work in progress.** Run `sloppa preview run -b -- bun run dev` to share a live preview for 8 hours. Add `--ttl 7d` for a week or `--ttl never` to keep it live while the dev server runs.
 - **Give your agents the same instructions and skills across machines.** Review changes with `sloppa agents sync --dry-run`, then apply them with `sloppa agents sync`.
 
-## Try it locally
+## Install
 
-Put the `sloppa` binary from [Releases](https://github.com/phinnerhq/sloppa/releases) on your PATH. It includes both the server and the CLI.
+One binary includes the server and CLI. On Linux x64 or Windows x64 with Git Bash, use `curl` and `jq` to install or update it.
+
+```sh
+curl -fsSL https://github.com/phinnerhq/sloppa/releases/latest/download/install.sh | bash
+```
+
+Add `~/.local/bin` to your PATH or set `SLOPPA_INSTALL_DIR` to choose another directory. You can also download the binary from [Releases](https://github.com/phinnerhq/sloppa/releases).
+
+## Try it locally
 
 In an empty directory, start the server with a demo login.
 

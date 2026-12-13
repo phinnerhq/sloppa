@@ -68,6 +68,7 @@ jobs:
             cp dist/sloppa.exe "release/$name.exe"
           else
             tar -czf "release/$name.tar.gz" -C dist sloppa
+            cp scripts/install.sh release/
             docker save -o release/image.tar sloppa:test
           fi
       - if: inputs.release
@@ -86,9 +87,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cmp Linux.version Windows.version
-          sha256sum sloppa-* > SHA256SUMS
+          sha256sum sloppa-* install.sh > SHA256SUMS
           gh release create "v$(cat Linux.version)" -R "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --generate-notes sloppa-* SHA256SUMS
+            --target "$GITHUB_SHA" --generate-notes sloppa-* install.sh SHA256SUMS
 
   image:
     needs: release
