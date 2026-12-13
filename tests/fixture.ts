@@ -116,14 +116,14 @@ export async function fixture(isolated = false) {
     try {
       const { stdout, stderr } = await run(
         binary,
-        ["preview", "run", "-b", "--name", "test", "--ttl", "1m", "--", process.execPath, "--no-env-file", "-e", noisy],
+        ["preview", "run", "-b", "--name", "test", "--ttl=never", "--", process.execPath, "--no-env-file", "-e", noisy],
         { cwd: dir, env, timeout: 15_000 }
       )
       const link = "http://test.preview.localhost:" + previewPort + "/"
       NodeAssert.equal(stdout.trim(), link)
-      NodeAssert.match(stderr, /preview_id: p_\S+\s+preview_expires_at: \S+\s+preview_pid: [1-9]\d*/)
+      NodeAssert.match(stderr, /preview_id: p_\S+\s+preview_expires_at: never\s+preview_pid: [1-9]\d*/)
       NodeAssert.doesNotMatch(stderr, /wrong/)
-      NodeAssert.ok((await cli("preview", "list")).includes(link))
+      NodeAssert.ok((await cli("preview", "list")).includes(link + "\tnever\t"))
       await live()
     } finally {
       await cli("preview", "stop", "test")

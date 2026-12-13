@@ -39,7 +39,7 @@ export const ServerMessage = Schema.Union([
     label: Schema.String,
     id: Schema.String,
     url: Schema.String,
-    expiresAt: Schema.String
+    expiresAt: Schema.NullOr(Schema.String)
   }),
   Schema.Struct({ type: Schema.Literal("open"), conn: Schema.String }),
   Schema.Struct({ type: Schema.Literals(["ping", "pong"]) })

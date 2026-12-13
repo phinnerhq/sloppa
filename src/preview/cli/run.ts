@@ -117,7 +117,7 @@ export const run = Effect.fn("Preview.run")(
     function connected(reconnect: boolean) {
       if (reconnect) return Console.error(`sloppa: reconnected to ${preview.url}`)
       return Console.error(
-        `preview_url: ${preview.url}\npreview_id: ${preview.id}\npreview_port: ${port}\npreview_expires_at: ${preview.expiresAt}`
+        `preview_url: ${preview.url}\npreview_id: ${preview.id}\npreview_port: ${port}\npreview_expires_at: ${preview.expiresAt ?? "never"}`
       )
     }
     const result = yield* Effect.raceAllFirst([

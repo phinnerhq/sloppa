@@ -177,14 +177,35 @@ test("forwards a real CLI relay, rewrites redirects and scopes response cookies"
   expect((await f.fetch(ticket)).status).toBe(404)
 })
 
+test("the default stays 8h and a year-long lease stays live beyond the native timer range", async () => {
+  await using f = await fixture()
+  using dev = Bun.serve({ hostname: host, port: 0, fetch: () => new Response("live") })
+  for (const input of [{}, { ttlSeconds: 365 * 86400 }]) {
+    const before = Date.now()
+    const ticket = await f.start(input)
+    const duration = (input.ttlSeconds ?? 8 * 3600) * 1000
+    const end = Date.parse(ticket.expiresAt ?? "")
+    expect(end).toBeGreaterThanOrEqual(before + duration)
+    expect(end).toBeLessThanOrEqual(Date.now() + duration)
+    const session = f.connect(ticket, Number(dev.port))
+    await f.wait(ticket.id)
+    expect(await (await f.fetch(ticket)).text()).toBe("live")
+    expect((await f.list())[0]?.expiresAt).toBe(ticket.expiresAt)
+    await f.stop(ticket.id)
+    expect(await session).toBe(Close.Stopped)
+  }
+})
+
 test("lease survives listener restart, stopping a machine invalidates its tickets including pending starts", async () => {
   await using f = await fixture()
   using dev = Bun.serve({ hostname: host, port: 0, fetch: () => new Response("ok") })
-  const ticket = await f.start({ name: "reconnect" }, "laptop")
+  const ticket = await f.start({ name: "reconnect", ttlSeconds: null }, "laptop")
+  expect(ticket.expiresAt).toBeNull()
   const session = f.connect(ticket, Number(dev.port))
   await f.wait(ticket.id)
   await f.restart()
   await f.wait(ticket.id)
+  expect((await f.list())[0]?.expiresAt).toBeNull()
   expect(await (await f.fetch(ticket)).text()).toBe("ok")
   const body = new TransformStream<Uint8Array, Uint8Array>()
   const writer = body.writable.getWriter()
@@ -229,7 +250,8 @@ test("validates names and lifetimes, gates requests and strips Basic before prox
     { name: "UPPER" },
     { name: "xn--no" },
     { ttlSeconds: 59 },
-    { ttlSeconds: 86401 },
+    { ttlSeconds: 60.5 },
+    { ttlSeconds: 9000000000000 },
     { password: "" }
   ]) {
     expect((await f.post(body)).status).toBe(400)
@@ -317,7 +339,7 @@ test("HMR WebSockets flow in both directions and close when a name is replaced",
       }
     }
   })
-  const ticket = await f.start({ name: "hmr" })
+  const ticket = await f.start({ name: "hmr", ttlSeconds: null })
   const session = f.connect(ticket, Number(dev.port))
   await f.wait(ticket.id)
   const url = new URL(ticket.url)

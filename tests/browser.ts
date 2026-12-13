@@ -58,6 +58,14 @@ try {
     await visit.goto(url + "/a/" + legacyId)
     await visit.frameLocator("iframe").getByRole("heading", { name: "Archive" }).waitFor()
     await visit.close()
+    const dev = `
+      Bun.serve({ hostname: process.env.HOST, port: Number(process.env.PORT), fetch: () => new Response("live") })
+      setTimeout(() => process.exit(), 120_000)
+    `
+    const command = ["--", process.execPath, "--no-env-file", "-e", dev]
+    await cli("preview", "run", "-b", "--name", "trail-map", "--ttl", "never", ...command)
+    await cli("preview", "run", "-b", "--name", "field-notes", "--ttl", "7d", ...command)
+
     const errors: string[] = []
     for (const [width, height] of [
       [1200, 850],
@@ -127,8 +135,17 @@ try {
         }
         await button("Back to publications").click()
         await button("Previews").click()
-        await p.getByText(/nothing running/).waitFor()
+        await p.getByText(/^never expires/).waitFor()
+        await p.getByText(/^expires /).waitFor()
         await shot("previews")
+        if (width === 320) {
+          for (const name of ["trail-map", "field-notes"]) {
+            await button("Stop " + name).click()
+            await button("stop preview").click()
+            await button("Stop " + name).waitFor({ state: "hidden" })
+          }
+          await p.getByText(/nothing running/).waitFor()
+        }
         await p.getByRole("link", { name: "Agents" }).click()
         const editor = p.getByLabel("Shared instructions", { exact: true })
         await editor.waitFor()
@@ -176,7 +193,11 @@ try {
     }
     NodeAssert.deepEqual(errors, [])
   } finally {
-    await fixtureApp.close()
+    try {
+      await fixtureApp.cli("preview", "stop", "trail-map", "field-notes")
+    } finally {
+      await fixtureApp.close()
+    }
   }
 } finally {
   await browser.close()

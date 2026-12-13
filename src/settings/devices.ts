@@ -94,8 +94,7 @@ export const Previews = Html.component({
                     h.p
                       .class("text-[11px] font-bold text-ink/55")
                       .children(
-                        "expires " +
-                          stamp(item.expiresAt) +
+                        (item.expiresAt === null ? "never expires" : "expires " + stamp(item.expiresAt)) +
                           " · " +
                           item.requests.toLocaleString() +
                           " requests · " +

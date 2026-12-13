@@ -3,6 +3,7 @@ import { Digest, SecureRandom } from "effect/crypto"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { Base64Url, Hex } from "effect/encoding"
+import * as Option from "effect/Option"
 import type { SqlClient } from "effect/sql"
 
 import { ApiError } from "../contract/error.ts"
@@ -13,7 +14,7 @@ import { Close } from "./protocol.ts"
 export interface Ticket {
   id: string
   label: string
-  expires: number
+  expires: number | null
   password: string | null
   machine: string | null
 }
@@ -31,7 +32,8 @@ export const tickets = Effect.fn("Previews.tickets")(function* (
     id TEXT PRIMARY KEY, label TEXT UNIQUE NOT NULL, digest TEXT UNIQUE NOT NULL,
     machine TEXT REFERENCES machines(id) ON DELETE CASCADE, password TEXT, expires INTEGER NOT NULL
   ) STRICT`
-  const expire = (now: number) => db`DELETE FROM preview_tickets WHERE expires <= ${now}`
+  // Existing catalogs require an integer. Zero represents no deadline only on disk.
+  const expire = (now: number) => db`DELETE FROM preview_tickets WHERE expires != 0 AND expires <= ${now}`
   yield* expire(yield* Clock.currentTimeMillis)
   const url = (label: string) => `${origin.protocol}//${label}.${origin.host}/`
 
@@ -41,8 +43,10 @@ export const tickets = Effect.fn("Previews.tickets")(function* (
     yield* db.withTransaction(
       Effect.gen(function* () {
         const [ticket] =
-          yield* db<Ticket>`SELECT id, label, expires, password, machine FROM preview_tickets WHERE digest=${hash}`
-        accept(ticket && ticket.expires > (yield* Clock.currentTimeMillis) ? ticket : undefined)
+          yield* db<Ticket>`SELECT id, label, NULLIF(expires, 0) AS expires, password, machine FROM preview_tickets WHERE digest=${hash}`
+        accept(
+          ticket && (ticket.expires === null || ticket.expires > (yield* Clock.currentTimeMillis)) ? ticket : undefined
+        )
       })
     )
   }, Effect.orDie)
@@ -66,12 +70,14 @@ export const tickets = Effect.fn("Previews.tickets")(function* (
           if (machine !== null && !(yield* db`SELECT 1 FROM machines WHERE id=${machine}`).length)
             return yield* new ApiError(403, "Machine revoked")
           const now = yield* Clock.currentTimeMillis
-          const end = now + ttlSeconds * 1000
+          const end = ttlSeconds === null ? null : now + ttlSeconds * 1000
+          if (end !== null && Option.isNone(DateTime.make(end)))
+            return yield* new ApiError(400, "Preview lifetime exceeds the supported date range")
           yield* expire(now)
           // Only a new run under the same name replaces a ticket. IDs never overlap DNS names.
           yield* db`
             INSERT INTO preview_tickets(id,label,digest,machine,password,expires)
-            VALUES (${id},${label},${tokenHash},${machine},${hash},${end})
+            VALUES (${id},${label},${tokenHash},${machine},${hash},${end ?? 0})
             ON CONFLICT(label) DO UPDATE SET id=excluded.id,digest=excluded.digest,machine=excluded.machine,
               password=excluded.password,expires=excluded.expires
           `
@@ -86,7 +92,7 @@ export const tickets = Effect.fn("Previews.tickets")(function* (
         label,
         ticket,
         url: url(label),
-        expiresAt: DateTime.formatIso(DateTime.makeUnsafe(expires)),
+        expiresAt: expires === null ? null : DateTime.formatIso(DateTime.makeUnsafe(expires)),
         connectUrl: connectUrl.href
       } satisfies StartedPreview
     },

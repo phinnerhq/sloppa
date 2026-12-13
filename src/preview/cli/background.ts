@@ -17,7 +17,9 @@ const Launch = Schema.Struct({
   command: Schema.Array(Schema.String)
 })
 const isLaunch = Schema.is(Launch)
-const isReady = Schema.is(Schema.Struct({ url: Schema.String, id: Schema.String, expiresAt: Schema.String }))
+const isReady = Schema.is(
+  Schema.Struct({ url: Schema.String, id: Schema.String, expiresAt: Schema.NullOr(Schema.String) })
+)
 
 function send(worker: Bun.Subprocess, message: typeof Launch.Type | "keep") {
   return Effect.try({
@@ -91,7 +93,7 @@ export const background = Effect.fn("Preview.background")(function* (
       )
       if (!started) return yield* new CommandError({ message: "Preview worker did not confirm startup" })
       yield* Console.error(
-        `preview_id: ${result.id}\npreview_expires_at: ${result.expiresAt}\npreview_pid: ${worker.pid}`
+        `preview_id: ${result.id}\npreview_expires_at: ${result.expiresAt ?? "never"}\npreview_pid: ${worker.pid}`
       )
       yield* Console.log(result.url)
     })

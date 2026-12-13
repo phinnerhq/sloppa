@@ -94,7 +94,6 @@ export class Lease {
   readonly #dials = new Map<string, Dial>()
   readonly #open = new Set<NodeStream.Duplex>()
   readonly #heartbeat: NodeJS.Timeout
-  readonly #expiry: NodeJS.Timeout
   readonly #release: () => void
   readonly info: Omit<Preview, "connections" | "requests">
   readonly machine: string | null
@@ -132,7 +131,6 @@ export class Lease {
       if (Date.now() - this.#lastSeen > 60_000) this.end(1001, "no pong")
       else this.#send({ type: "ping" })
     }, 20_000)
-    this.#expiry = setTimeout(() => this.end(Close.Expired, "expired"), Date.parse(this.info.expiresAt) - Date.now())
     const { id, label, url, expiresAt } = this.info
     this.#send({ type: "ready", id, label, url, expiresAt })
   }
@@ -186,7 +184,6 @@ export class Lease {
     if (this.#closed) return
     this.#closed = true
     this.#release()
-    clearTimeout(this.#expiry)
     clearInterval(this.#heartbeat)
     for (const conn of this.#dials.keys()) this.#forget(conn)?.reject(new Error("preview disconnected"))
     for (const socket of this.#open) socket.destroy()

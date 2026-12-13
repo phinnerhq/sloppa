@@ -6,17 +6,20 @@ import * as Schema from "effect/Schema"
 import { invalid, json, printJson, switchFlag, withClient } from "../../cli/runtime.ts"
 import type { Client } from "../../client.ts"
 import { ApiError } from "../../contract/error.ts"
-import { Name } from "../api.ts"
+import { Name, PreviewTtl } from "../api.ts"
 import { listPreviews, stopPreview } from "./api.ts"
 import { background } from "./background.ts"
 import { run } from "./run.ts"
 
+const validTtl = Schema.is(PreviewTtl)
+
 function duration(value: string) {
+  if (value === "never") return null
   const match = /^(\d+)([smhd])$/.exec(value)
-  if (!match) throw new Error("Expected a duration like 90s, 30m, 2h or 1d")
+  if (!match) throw new Error("Expected a duration like 90s, 30m, 2h, 7d or never")
   const unit = match[2]
   const seconds = Number(match[1]) * (unit === "d" ? 86400 : unit === "h" ? 3600 : unit === "m" ? 60 : 1)
-  if (seconds < 60 || seconds > 86400) throw new Error("Expected a duration between 1m and 24h")
+  if (!validTtl(seconds)) throw new Error("Expected a duration of at least 1m or never")
   return seconds
 }
 
@@ -51,7 +54,7 @@ const flags = {
   ttl: Flag.String("ttl").pipe(
     Flag.mapTryCatch(duration, (error) => (error instanceof Error ? error.message : "Invalid duration")),
     Flag.withDefault(undefined),
-    Flag.withDescription("Lifetime from 1m to 24h, defaults to 8h")
+    Flag.withDescription("Lifetime of at least 1m (default 8h), e.g. 7d or never")
   ),
   password: Flag.String("password").pipe(
     Flag.withDefault(undefined),
@@ -95,7 +98,7 @@ const start = Command.make(
   ),
   Command.withExamples([
     { command: "sloppa preview run -- bun run dev" },
-    { command: "sloppa preview run -b --name demo -- bun run dev" },
+    { command: "sloppa preview run -b --name demo --ttl never -- bun run dev" },
     { command: "sloppa preview run --name demo --ttl 30m -- vite --host {host} --port {port} --strictPort" }
   ])
 )
@@ -105,7 +108,7 @@ const list = Command.make("list", { json }, (options) =>
     Effect.gen(function* () {
       const { previews } = yield* listPreviews(client)
       if (options.json) return yield* printJson(previews)
-      for (const p of previews) yield* Console.log([p.id, p.url, p.expiresAt, p.port].join("\t"))
+      for (const p of previews) yield* Console.log([p.id, p.url, p.expiresAt ?? "never", p.port].join("\t"))
     })
   )
 ).pipe(Command.withDescription("List previews"))

@@ -3,6 +3,7 @@ import * as NodeHttp from "node:http"
 import type * as NodeStream from "node:stream"
 
 import * as Effect from "effect/Effect"
+import type * as Fiber from "effect/Fiber"
 import * as FiberSet from "effect/FiberSet"
 import * as Schema from "effect/Schema"
 import type { SqlClient } from "effect/sql"
@@ -41,6 +42,7 @@ export const createPreviews = Effect.fn("Previews.create")(function* (options: O
     if (!ticket) return socket.close(Close.Ticket, "ticket expired or revoked")
     const { id, label, password, expires } = ticket
     live.get(label)?.end(Close.Replaced, "reconnected")
+    let expiry: Fiber.Fiber<void> | undefined
     const lease = new Lease({
       control: socket,
       pending,
@@ -50,14 +52,25 @@ export const createPreviews = Effect.fn("Previews.create")(function* (options: O
         id,
         label,
         url: registry.url(label),
-        expiresAt: new Date(expires).toISOString(),
+        expiresAt: expires === null ? null : new Date(expires).toISOString(),
         protected: password !== null,
         connectedAt: new Date().toISOString(),
         port
       },
-      release: () => live.delete(label)
+      release: () => {
+        expiry?.interruptUnsafe()
+        live.delete(label)
+      }
     })
     live.set(label, lease)
+    // Effect splits sleeps longer than the platform's 32-bit timer limit.
+    if (expires !== null)
+      expiry = run(
+        Effect.delay(
+          Effect.sync(() => lease.end(Close.Expired, "expired")),
+          Math.max(0, expires - Date.now())
+        )
+      )
   }
 
   function control(socket: WebSocket, token: string) {

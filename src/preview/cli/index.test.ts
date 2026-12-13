@@ -35,7 +35,7 @@ test("bad flags and a busy port fail before allocating a preview", async () => {
     ["--port", "1.5"],
     ["--port", "65536"],
     ["--ttl", "30s"],
-    ["--ttl", "25h"],
+    ["--ttl", "9999999999999999999d"],
     ["--ttl", "2w"],
     ["--password", ""]
   ] as const) {
@@ -79,8 +79,9 @@ test("list stays machine readable, stop accepts names and treats an absent previ
     requests: 9,
     connections: 0
   }
+  const forever = { ...preview, id: "p456", expiresAt: null }
   const api = client(async (path, init) => {
-    if (path === "/api/previews") return Response.json({ previews: [preview] })
+    if (path === "/api/previews") return Response.json({ previews: [preview, forever] })
     expect(init?.method).toBe("DELETE")
     if (path === "/api/previews/demo") return new Response(null, { status: 204 })
     throw new ApiError(404, "already gone")
@@ -90,10 +91,22 @@ test("list stays machine readable, stop accepts names and treats an absent previ
   await previewCommand(["stop", "demo", "p123"], api)
   expect(output.mock.calls).toEqual([
     [[identity.id, identity.url, identity.expiresAt, preview.port].join("\t")],
-    [JSON.stringify([preview])],
+    [[forever.id, forever.url, "never", forever.port].join("\t")],
+    [JSON.stringify([preview, forever])],
     ["stopped: demo"],
     ["not running: p123"]
   ])
+})
+
+test("only explicit never disables the deadline, long durations are sent in seconds", async () => {
+  const starts: unknown[] = []
+  const api = client(async (_path, init) => {
+    starts.push(await new Response(init?.body).json())
+    throw new ApiError(400, "start captured")
+  })
+  for (const flags of [[], ["--ttl=never"], ["--ttl", "7d"], ["--ttl", "8760h"]])
+    await NodeAssert.rejects(previewCommand(["run", ...flags, "--", "dev"], api), /start captured/)
+  expect(starts).toEqual([{}, { ttlSeconds: null }, { ttlSeconds: 604800 }, { ttlSeconds: 31536000 }])
 })
 
 test("a missing dev command releases its preview", async () => {
