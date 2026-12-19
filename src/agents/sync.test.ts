@@ -91,6 +91,43 @@ test("dry run is read-only, tampered downloads leave local data intact, replacem
   expect(NodeFS.readdirSync(NodePath.join(claude, "skills"))).toEqual([])
 })
 
+test("a fresh machine gets every harness folder and link, and retiring only removes the links", async () => {
+  const home = temporary()
+  const target = NodePath.join(home, ".agents/AGENTS.md")
+  const links = [".claude/CLAUDE.md", ".codex/AGENTS.md", ".config/opencode/AGENTS.md", ".gemini/AGENTS.md"]
+  // T3 Code sets this for its Antigravity agents, which may run a sync.
+  const env = { GEMINI_HOME: NodePath.join(home, "profile") }
+  const opts = { home, env, dryRun: false, fetchSkill: () => Effect.succeed(skill) }
+  const preview = await runSync(plan, { ...opts, dryRun: true })
+  expect(NodeFS.readdirSync(home)).toEqual([])
+  const applied = await runSync(plan, opts)
+  expect(applied.problems).toEqual([])
+  expect(applied.changes).toEqual(preview.changes)
+  for (const link of links) {
+    const path = NodePath.join(home, link)
+    expect(NodeFS.lstatSync(path).isSymbolicLink()).toBe(true)
+    // Windows can spell the temporary folder with a short 8.3 name.
+    expect(NodeFS.realpathSync.native(path)).toBe(NodeFS.realpathSync.native(target))
+  }
+  expect(NodeFS.lstatSync(NodePath.join(home, ".claude/skills/demo")).isSymbolicLink()).toBe(true)
+  expect(NodeFS.existsSync(env.GEMINI_HOME)).toBe(false)
+  expect((await runSync(plan, opts)).changes).toEqual([])
+  expect((await runSync({ ...plan, instructions: "", skills: [] }, opts)).problems).toEqual([])
+  for (const link of links) {
+    expect(NodeFS.existsSync(NodePath.join(home, link))).toBe(false)
+    expect(NodeFS.existsSync(NodePath.dirname(NodePath.join(home, link)))).toBe(true)
+  }
+})
+
+test("skills alone create the Claude folder they are linked from", async () => {
+  const home = temporary()
+  const opts = { home, dryRun: false, fetchSkill: () => Effect.succeed(skill) }
+  const result = await runSync({ ...plan, instructions: "" }, opts)
+  expect(result.problems).toEqual([])
+  expect(NodeFS.lstatSync(NodePath.join(home, ".claude/skills/demo")).isSymbolicLink()).toBe(true)
+  expect(NodeFS.readdirSync(home).sort()).toEqual([".agents", ".claude"])
+})
+
 test("only one real sync can replace files at a time", async () => {
   const home = temporary()
   const held = Promise.withResolvers<typeof skill>()

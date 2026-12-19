@@ -64,7 +64,10 @@ const installation = Effect.fn("Sync.installation")(function* ({ home: input, en
   const harnesses = [
     [claude, "CLAUDE.md"],
     [env.CODEX_HOME || paths.join(home, ".codex"), "AGENTS.md"],
-    [paths.join(env.XDG_CONFIG_HOME || paths.join(home, ".config"), "opencode"), "AGENTS.md"]
+    [paths.join(env.XDG_CONFIG_HOME || paths.join(home, ".config"), "opencode"), "AGENTS.md"],
+    // GEMINI_HOME is ignored on purpose: T3 Code points it at a per-account
+    // profile, and links AGENTS.md from ~/.gemini into each of those itself.
+    [paths.join(home, ".gemini"), "AGENTS.md"]
   ] as const
   const changes: string[] = []
   let backup = ""
@@ -135,13 +138,13 @@ const installation = Effect.fn("Sync.installation")(function* ({ home: input, en
       yield* replace(target, (tmp) => fs.writeFileString(tmp, content, { flag: "wx", mode: 0o600 }))
     }
     for (const [dir, file] of harnesses) {
-      const config = yield* harness(dir)
+      const config = (yield* harness(dir)) ?? (content ? dir : undefined)
       if (config) yield* link(paths.join(config, file), target, !!content)
     }
   })
 
   const linkSkill = Effect.fn("Sync.linkSkill")(function* (name: string, target: string, enabled: boolean) {
-    const config = yield* harness(claude)
+    const config = (yield* harness(claude)) ?? (enabled ? claude : undefined)
     if (!config) return
     const path = paths.join(config, "skills")
     // A first dry run can see a link to the skills folder before it exists.
