@@ -9,7 +9,7 @@ Sloppa is a self-hosted dashboard and CLI for you and your coding agents.
 - **Publish a site and keep the same link.** Run `sloppa publish ./site --name hello` whenever you update it. You can also share a specific revision or roll back.
 - **Put screenshots in a pull request.** Run `sloppa artifact upload -c "owner/repo #42" before.png after.png` and paste the Markdown into your PR.
 - **Show someone work in progress.** Run `sloppa preview run -b -- bun run dev` to share a live preview for 8 hours. Add `--ttl 7d` for a week or `--ttl never` to keep it live while the dev server runs.
-- **Give your agents the same instructions and skills across machines.** Review changes with `sloppa agents sync --dry-run`, then apply them with `sloppa agents sync`.
+- **Give your agents the same instructions and skills across machines.** Review changes with `sloppa agents sync --dry-run`, then apply them with `sloppa agents sync`. It keeps one copy in `~/.agents` and links Claude Code, Codex, OpenCode and Antigravity to it, creating their config folders if needed.
 
 ## Install
 
